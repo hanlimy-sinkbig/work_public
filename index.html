@@ -60,6 +60,19 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
 iframe.on{visibility:visible;z-index:1}
 /* 폰: 탭의 작은 설명 줄을 숨기고 여백을 줄여 본문을 위로 (2026-12) */
 @media (max-width:520px){.top{padding:6px 14px 0}nav button{padding:7px 10px 8px}nav button small{display:none}}
+/* UI 시안 버전 목록 (탭 설명 "SimAgent v1.0 ▾" 을 누르면) */
+nav button small.ver{cursor:pointer}
+nav button small.ver:hover{color:var(--fg)}
+nav button small .car{font-size:9px;opacity:.8}
+#verpop{position:fixed;z-index:10;min-width:260px;max-width:min(420px,calc(100vw - 16px));max-height:60vh;overflow:auto;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#verpop button{display:grid;grid-template-columns:auto 1fr;column-gap:10px;width:100%;border:0;background:none;color:var(--sub);
+  font:inherit;font-size:13px;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer}
+#verpop button:hover{background:#22262e;color:var(--fg)}
+#verpop button.on b{color:var(--acc)}
+#verpop b{color:var(--fg);font-weight:600}
+#verpop i{font-style:normal;font-size:11px;justify-self:end;align-self:center}
+#verpop span{grid-column:1/3;font-size:12px;margin-top:2px;line-height:1.4}
 </style></head>
 <body>
 <header>
@@ -89,10 +102,40 @@ TABS.forEach((t, i) => {
   b.onclick = () => show(t.id, null, true);
   nav.appendChild(b);
 });
-// UI 시안 탭 설명 = 최신 확정 버전 (simagent-ui/versions.json 맨 위)
+// UI 시안 탭 설명 = 보고 있는 버전 (simagent-ui/versions.json, 맨 위가 최신 확정). 누르면 버전 목록 (2026-12)
+let VERS = [];
+const verPop = document.createElement("div");
+verPop.id = "verpop"; verPop.hidden = true; document.body.appendChild(verPop);
+function verSmall() { return nav.querySelector('button[data-id="simagent-ui"] small'); }
+function verLabel(v) { const s = verSmall(); if (s) s.innerHTML = `SimAgent ${v} <span class="car">▾</span>`; }
+function openVer(v) {   // v: null = 최신, 아니면 "v1.0"
+  const t = PAGES.find(x => x.id === "simagent-ui");
+  t.path = v ? `simagent-ui/${v}/` : "simagent-ui/";
+  if (frames["simagent-ui"]) frames["simagent-ui"].src = t.path;
+  verLabel(v || (VERS[0] ? VERS[0].v : ""));
+  verPop.hidden = true;
+  show("simagent-ui", null, true);
+}
+function esc(x) { return String(x).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+function toggleVer() {
+  if (!verPop.hidden) { verPop.hidden = true; return; }
+  const cur = PAGES.find(x => x.id === "simagent-ui").path;
+  verPop.innerHTML = `<button data-v="" class="${cur === "simagent-ui/" ? "on" : ""}"><b>최신</b><span>작업 중인 시안</span></button>` +
+    VERS.map(x => `<button data-v="${esc(x.v)}" class="${cur === "simagent-ui/" + x.v + "/" ? "on" : ""}"><b>${esc(x.v)}</b><i>${esc(x.date)}</i><span>${esc(x.note || "")}</span></button>`).join("");
+  const r = nav.querySelector('button[data-id="simagent-ui"]').getBoundingClientRect();
+  verPop.style.left = Math.max(8, r.left) + "px"; verPop.style.top = r.bottom + 4 + "px";
+  verPop.hidden = false;
+}
+verPop.addEventListener("click", e => { const b = e.target.closest("button"); if (b) openVer(b.dataset.v || null); });
+document.addEventListener("click", e => { if (!verPop.hidden && !verPop.contains(e.target) && !(verSmall() && verSmall().contains(e.target))) verPop.hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") verPop.hidden = true; });
 fetch("simagent-ui/versions.json", {cache: "no-cache"}).then(r => r.json()).then(list => {
-  const s = list && list[0] && nav.querySelector('button[data-id="simagent-ui"] small');
-  if (s) s.textContent = `SimAgent ${list[0].v}`;
+  VERS = list || [];
+  if (!VERS.length) return;
+  verLabel(VERS[0].v);
+  const s = verSmall();
+  s.classList.add("ver"); s.title = "버전 목록";
+  s.addEventListener("click", e => { e.stopPropagation(); show("simagent-ui", null, true); toggleVer(); });
 }).catch(() => {});
 
 function store(k, v) { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch (e) { v = null; } return v; }
