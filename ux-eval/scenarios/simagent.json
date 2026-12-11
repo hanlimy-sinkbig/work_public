@@ -3,37 +3,69 @@
   "versions": "../simagent-ui/versions.json",
   "viewport": [1440, 900],
   "start": ".composer textarea",
-  "status": "후보 (실제 업무로 교체 예정)",
+  "status": "예시 업무 (실제 업무로 교체 예정)",
   "scenarios": [
     {
-      "id": "open-file", "name": "세션 파일 열어 보기", "freq_per_day": 20,
+      "id": "resume-ask-save", "name": "프로젝트 세션 이어서 파일 보고 질문, 답을 지침으로", "freq_per_day": 6,
       "steps": [
-        { "action": "click", "target": "[data-tab=files]", "note": "우측 파일 탭" },
-        { "action": "click", "target": "#fileList > button", "note": "첫 파일" }
-      ]
-    },
-    {
-      "id": "model-ask", "name": "모델 바꾸고 질문 보내기", "freq_per_day": 5,
-      "steps": [
-        { "action": "click", "target": "#modelBtn", "note": "모델 선택" },
-        { "action": "click", "target": "#modelMenu > button:nth-of-type(2)", "note": "두 번째 모델" },
+        { "action": "click", "target": "[data-key=project]", "note": "좌측 프로젝트 탭" },
+        { "action": "click", "target": "#left button.name", "contains": "프로젝트 1", "note": "프로젝트 1 펼치기" },
+        { "action": "click", "target": "#left button.name", "contains": "로그 이상 패턴 조사", "note": "지난 세션 열기" },
+        { "action": "click", "target": "[data-tab=info]", "note": "인포: 진행상황 확인" },
+        { "action": "click", "target": "[data-tab=files]", "note": "파일 탭" },
+        { "action": "click", "target": "#fileList > button", "note": "첫 파일 열기" },
         { "action": "click", "target": ".composer textarea", "note": "입력창" },
-        { "action": "type", "target": ".composer textarea", "text": "요약해줘", "note": "질문 입력" },
-        { "action": "click", "target": ".composer .send", "note": "보내기" }
+        { "action": "type", "target": ".composer textarea", "text": "이 파일 기준으로 원인 정리해줘", "note": "질문" },
+        { "action": "click", "target": ".composer .send", "note": "보내기" },
+        { "action": "click", "target": "#thread .save-rule", "nth": -1, "note": "답변을 지침으로 저장" },
+        { "action": "click", "target": "[data-tab=info]", "note": "인포: 저장된 지침 확인" }
       ]
     },
     {
-      "id": "search-session", "name": "세션 검색해서 열기", "freq_per_day": 10,
+      "id": "compare-archive", "name": "두 세션 컨텍스트 비교 후 한쪽 보관", "freq_per_day": 3,
       "steps": [
-        { "action": "key", "key": "ctrl+k", "note": "검색 단축키" },
-        { "action": "type", "target": "#leftSearch", "text": "SQL", "note": "검색어" },
-        { "action": "click", "target": "#srView .list > button", "note": "첫 결과" }
+        { "action": "click", "target": "[data-key=home]", "note": "좌측 기본 탭" },
+        { "action": "click", "target": "#left button.name", "contains": "SQL 쿼리 최적화", "note": "세션 A 열기" },
+        { "action": "click", "target": "[data-tab=context]", "note": "컨텍스트 사용량 보기" },
+        { "action": "click", "target": "#left button.name", "contains": "회의록 액션 아이템 정리", "note": "세션 B 열기" },
+        { "action": "click", "target": "[data-tab=context]", "note": "B 컨텍스트 보기" },
+        { "action": "click", "target": "[data-tab=files]", "note": "B 파일 보기" },
+        { "action": "click", "target": "#left button.name", "contains": "SQL 쿼리 최적화", "note": "세션 A로 돌아가기" },
+        { "action": "click", "target": "[data-tab=files]", "note": "A 파일 보기" },
+        { "action": "click", "target": "#left button.age", "contains": "SQL 쿼리 최적화", "note": "A 세션 … 메뉴" },
+        { "action": "click", "target": ".ctx button", "contains": "보관", "note": "보관" }
       ]
     },
     {
-      "id": "check-context", "name": "컨텍스트 사용량 확인", "freq_per_day": 8,
+      "id": "job-submit-check", "name": "Job 제출 후 상태·서버 확인하고 실패 Job 문의", "freq_per_day": 8,
       "steps": [
-        { "action": "click", "target": "[data-tab=context]", "note": "컨텍스트 탭" }
+        { "action": "click", "target": "#left button.mm", "contains": "Job 제출", "note": "주요 메뉴 Job 제출" },
+        { "action": "select", "target": "#left .form select", "nth": 1, "value": "gpu-b", "note": "Pool 선택" },
+        { "action": "select", "target": "#left .form select", "nth": 2, "value": "batch", "note": "큐 선택" },
+        { "action": "click", "target": "#left .form input", "note": "실행 명령 칸" },
+        { "action": "type", "target": "#left .form input", "text": "python train.py --epochs 10", "note": "명령 입력" },
+        { "action": "click", "target": "#left .form button", "contains": "제출", "note": "제출 (우측 Job 탭이 열림)" },
+        { "action": "click", "target": "[data-tab=monitor]", "note": "모니터: 서버 상태" },
+        { "action": "click", "target": "[data-tab=jobs]", "note": "Job 목록에서 실패 확인" },
+        { "action": "click", "target": ".composer textarea", "note": "입력창" },
+        { "action": "type", "target": ".composer textarea", "text": "job-48102 실패 원인 알려줘", "note": "문의" },
+        { "action": "click", "target": ".composer .send", "note": "보내기" },
+        { "action": "click", "target": "[data-tab=info]", "note": "인포: 진행상황" }
+      ]
+    },
+    {
+      "id": "add-rule-verify", "name": "지침 파일 추가 후 새 세션에서 적용 확인", "freq_per_day": 2,
+      "steps": [
+        { "action": "click", "target": "[data-tab=info]", "note": "인포 탭" },
+        { "action": "click", "target": "#right button.klink", "contains": "+ 경로 추가", "nth": -1, "note": "사용자 지침 + 경로 추가" },
+        { "action": "type", "target": "#right input.kbody", "text": "~/simagent/rules/report-summary.md", "note": "경로 입력" },
+        { "action": "click", "target": "#right button.kbtn[aria-label=확인]", "note": "확인" },
+        { "action": "click", "target": "#right button.kpath", "contains": "report-summary.md", "nth": -1, "note": "파일 열어 내용 확인" },
+        { "action": "click", "target": "[data-key=newchat]", "note": "새 세션" },
+        { "action": "click", "target": ".composer textarea", "note": "입력창" },
+        { "action": "type", "target": ".composer textarea", "text": "지난주 보고서 요약해줘", "note": "질문" },
+        { "action": "click", "target": ".composer .send", "note": "보내기" },
+        { "action": "click", "target": "[data-tab=info]", "note": "인포: 적용된 지침 확인" }
       ]
     }
   ]

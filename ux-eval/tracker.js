@@ -50,9 +50,34 @@
     return Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10;
   }
 
+  // 단계의 목표 요소 찾기: target(CSS) 중 보이는 것, contains(글자)가 있으면 그 글자가 든 것(자신 또는 가까운 줄), nth(1부터)번째
+  function txt(e) { return e ? (e.innerText || e.value || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim() : ''; }
+  function shown(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+  function hasText(e, t) {
+    for (var k = 0, x = e; k < 2 && x; k++, x = x.parentElement) {   // 자신과 바로 위 줄까지만
+      var v = txt(x);
+      if (k > 0 && v.length > 160) break;
+      if (v.indexOf(t) >= 0) return true;
+    }
+    return false;
+  }
+  function findEl(doc, s) {
+    if (!s || !s.target) return null;
+    var all = Array.prototype.slice.call(doc.querySelectorAll(s.target));
+    if (s.contains) {   // 글자가 딱 맞는 것 > 자기 글자에 포함 > 가까운 줄에 포함 순
+      var rank = function (e) { var t = txt(e), f = t.split(' ')[0] === s.contains || t === s.contains || (e.innerText || '').split('\n')[0].trim() === s.contains;
+        return f ? 0 : t.indexOf(s.contains) >= 0 ? 1 : hasText(e, s.contains) ? 2 : 9; };
+      all = all.map(function (e) { return [rank(e), e]; }).filter(function (x) { return x[0] < 9; })
+        .sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+    }
+    var vis = all.filter(shown), list = vis.length ? vis : all;
+    var n = s.nth || 1;
+    return list[n > 0 ? n - 1 : list.length + n] || null;   // nth: -1 = 마지막
+  }
+
   // 목표 요소 가시성: 있음 / 화면 안 / 가려지지 않음
-  function visibility(win, sel) {
-    var el = sel && win.document.querySelector(sel);
+  function visibility(win, s) {
+    var el = typeof s === 'string' ? win.document.querySelector(s) : findEl(win.document, s);
     if (!el) return { found: false, visible: false };
     var r = el.getBoundingClientRect(), cs = win.getComputedStyle(el);
     var shown = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
@@ -101,17 +126,17 @@
     function step() {
       if (i >= scn.steps.length) return Promise.resolve(res);
       var s = scn.steps[i++], before = stateSig(win), info = { note: s.note || s.action, action: s.action };
-      var vis = s.target ? visibility(win, s.target) : null;
+      var vis = s.target ? visibility(win, s) : null;
       if (vis) { info.visible = vis.visible; info.w = vis.w; info.h = vis.h; info.contrast = vis.contrast; }
       if (s.target && !vis.found) { info.error = '요소 없음: ' + s.target; res.steps.push(info); res.error = info.error; return Promise.resolve(res); }
-      var el = s.target && d.querySelector(s.target);
+      var el = s.target && findEl(d, s);
 
       if (el && vis && !vis.visible) {
         res.hiddenTargets++;
         if (!vis.inView) { el.scrollIntoView({ block: 'center' }); res.scrolls++; info.scrolled = true; }
       }
 
-      if (s.action === 'click') {
+      if (s.action === 'click' || s.action === 'select') {
         var r = el.getBoundingClientRect(), p = center(r), dd = dist(pos, p);
         res.distance += dd; res.fitts += fitts(dd, r);
         if (region(win, pos) !== region(win, p)) res.regionMoves++;
@@ -120,7 +145,9 @@
         onMove(p, i);
         fire(win, el, 'pointerdown', p); fire(win, el, 'mousedown', p);
         if (el.focus) el.focus();
-        fire(win, el, 'pointerup', p); fire(win, el, 'mouseup', p); fire(win, el, 'click', p);
+        fire(win, el, 'pointerup', p); fire(win, el, 'mouseup', p);
+        if (s.action === 'click') fire(win, el, 'click', p);
+        else { el.value = s.value; el.dispatchEvent(new win.Event('change', { bubbles: true })); res.clicks++; }   // 목록 열기 + 고르기 = 2회
         res.clicks++;
       } else if (s.action === 'type') {
         if (el.focus) el.focus();
@@ -160,7 +187,7 @@
       res.timeMs = Math.round(performance.now() - t0);
       detach(); onDone(res);
     }
-    function matches(el, s) { return s && s.target && el && el.closest && el.closest(s.target); }
+    function matches(el, s) { var t = s && findEl(d, s); return !!(t && el && (el === t || t.contains(el))); }
 
     function mm(e) {
       var p = { x: e.clientX, y: e.clientY };
@@ -181,7 +208,7 @@
       res.marks.push([p.x, p.y, res.marks.length + 1]);
       if (s && s.action === 'click' && matches(tgtEl, s)) {
         setTimeout(function () { checkSwitch(); advance(); }, 0);
-      } else if (!(s && s.action === 'type' && matches(tgtEl, s))) {
+      } else if (!(s && (s.action === 'type' || s.action === 'select') && matches(tgtEl, s))) {
         res.wrongClicks++;
         setTimeout(checkSwitch, 0);
       }
@@ -200,6 +227,7 @@
       setTimeout(checkSwitch, 0);
       var s = cur();
       if (s && s.action === 'type' && matches(e.target, s) && (e.target.value || '').indexOf(s.text) >= 0) advance();
+      else if (s && s.action === 'select' && matches(e.target, s) && e.target.value === s.value) advance();
     }
     function wh() { res.scrolls++; }
     function bl() { res.blurs++; }
@@ -207,12 +235,12 @@
 
     function detach() {
       d.removeEventListener('mousemove', mm, true); d.removeEventListener('mousedown', md, true);
-      d.removeEventListener('keydown', kd, true); d.removeEventListener('input', inp, true);
+      d.removeEventListener('keydown', kd, true); d.removeEventListener('input', inp, true); d.removeEventListener('change', inp, true);
       d.removeEventListener('wheel', wh, true); win.removeEventListener('blur', bl);
       d.removeEventListener('visibilitychange', vc);
     }
     d.addEventListener('mousemove', mm, true); d.addEventListener('mousedown', md, true);
-    d.addEventListener('keydown', kd, true); d.addEventListener('input', inp, true);
+    d.addEventListener('keydown', kd, true); d.addEventListener('input', inp, true); d.addEventListener('change', inp, true);
     d.addEventListener('wheel', wh, { capture: true, passive: true }); win.addEventListener('blur', bl);
     d.addEventListener('visibilitychange', vc);
     onStep(0);
@@ -222,7 +250,7 @@
   /* C. 가시성 스냅샷: 첫 화면에서 각 단계 목표가 보이는지 */
   function snapshot(win, scn) {
     return scn.steps.filter(function (s) { return s.target; }).map(function (s, n) {
-      var v = visibility(win, s.target);
+      var v = visibility(win, s);
       return { step: n + 1, note: s.note, target: s.target, atStart: v.visible, w: v.w, h: v.h, contrast: v.contrast };
     });
   }
