@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UX 평가</title>
+<style>
+:root{--bg:#1a1a18;--panel:#232321;--line:#30302d;--text:#e8e6df;--dim:#9b998f;--faint:#6b695f;--acc:#d97757;--good:#5bd08a;--bad:#e5736b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:12px/1.5 system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif}
+button,input,select{font:inherit;color:inherit}
+.btn{background:transparent;border:0;border-radius:6px;height:26px;padding:0 9px;cursor:pointer;color:var(--dim);white-space:nowrap}
+.btn:hover{background:#2e2e2b;color:var(--text)}
+.btn.on{background:#3a2a22;color:var(--acc)}
+.btn:disabled{opacity:.4;cursor:default}
+input[type=text]{background:#2a2a27;border:0;border-radius:6px;height:26px;padding:0 8px;outline:none}
+#app{display:grid;grid-template-columns:1fr 300px;grid-template-rows:38px 1fr 220px;height:100%}
+header{grid-column:1/3;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--line)}
+header b{font-size:13px;margin-right:8px}
+header .sp{flex:1}
+#stageWrap{position:relative;overflow:hidden;background:#111}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0}
+#stage iframe{border:0;display:block;background:#fff}
+#overlay{position:absolute;left:0;top:0;pointer-events:none}
+#side{border-left:1px solid var(--line);overflow:auto;padding:8px}
+.h{color:var(--faint);font-size:11px;margin:10px 4px 4px}
+.scn{display:flex;align-items:center;gap:4px;padding:3px 4px;border-radius:6px}
+.scn:hover{background:#262624}
+.scn .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scn .f{color:var(--faint);font-size:11px}
+.steps div{padding:2px 4px;color:var(--dim)}
+.steps div.cur{color:var(--acc)}
+.steps div.ok{color:var(--good)}
+.steps div.ok:before{content:"✓ "}
+.steps div.no{color:var(--bad)}
+.vis div{display:flex;gap:6px;padding:2px 4px;color:var(--dim)}
+.vis div span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#results{grid-column:1/3;border-top:1px solid var(--line);overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid #262624}
+th{position:sticky;top:0;background:var(--bg);color:var(--faint);font-weight:400}
+th:nth-child(-n+3),td:nth-child(-n+3){text-align:left}
+tr.r{cursor:pointer}
+tr.r:hover td{background:#22221f}
+tr.r.sel td{background:#2a2420}
+td.best{color:var(--good)}
+.muted{color:var(--faint)}
+#msg{color:var(--faint)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b>UX 평가</b>
+    <input type="text" id="label" value="시안" size="8" title="결과에 붙일 이름 (시안 버전 등)">
+    <input type="text" id="target" size="28" title="평가할 화면 주소">
+    <button class="btn" id="reload">열기</button>
+    <span class="sp"></span>
+    <span id="msg"></span>
+    <button class="btn" id="runAll">자동 전체</button>
+    <button class="btn" id="save">저장</button>
+    <button class="btn" id="load">불러오기</button>
+    <button class="btn" id="clear">비우기</button>
+    <input type="file" id="file" accept=".json" hidden>
+  </header>
+  <div id="stageWrap">
+    <div id="stage"><iframe id="frame"></iframe><svg id="overlay"></svg></div>
+  </div>
+  <aside id="side">
+    <div class="h">시나리오</div>
+    <div id="scnList"></div>
+    <div class="h" id="curTitle">단계</div>
+    <div class="steps" id="steps"></div>
+    <div id="humanBar" hidden><button class="btn" id="stopHuman">중지</button></div>
+    <div class="h">첫 화면 가시성</div>
+    <div class="vis" id="vis"></div>
+  </aside>
+  <section id="results">
+    <table>
+      <thead><tr>
+        <th>이름</th><th>시나리오</th><th>방식</th>
+        <th title="클릭 수">클릭</th><th title="키 입력 수">키</th><th title="스크롤">스크롤</th>
+        <th title="마우스 이동 거리 (px)">이동 px</th><th title="Fitts 난이도 합 (작고 먼 목표일수록 큼)">난이도</th>
+        <th title="좌·중앙·우 영역을 넘나든 횟수">영역 이동</th><th title="탭·패널·메뉴 등 화면 상태가 바뀐 횟수">전환</th>
+        <th title="눌러야 할 때 안 보이던 목표 (자동)">숨은 목표</th><th title="목표가 아닌 곳 클릭 (직접)">헛클릭</th>
+        <th title="창·탭 이탈 (직접)">이탈</th><th title="완료 시간 (직접)">시간 s</th>
+        <th title="클릭 × 하루 빈도">하루 클릭</th><th title="이동 × 하루 빈도 (천 px)">하루 이동 k</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</div>
+<script src="tracker.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var SCN_URL = params.get('scenarios') || 'scenarios/simagent.json';
+  var spec = null, results = [], selected = -1, busy = false, human = null;
+  var VW = 1440, VH = 900;
+  var frame = $('frame'), overlay = $('overlay');
+
+  function msg(t) { $('msg').textContent = t || ''; }
+  function fwin() { return frame.contentWindow; }
+
+  function fit() {
+    var w = $('stageWrap'), s = Math.min(w.clientWidth / VW, w.clientHeight / VH);
+    $('stage').style.transform = 'scale(' + s + ')';
+    $('stage').style.left = Math.max(0, (w.clientWidth - VW * s) / 2) + 'px';
+  }
+  window.addEventListener('resize', fit);
+
+  function loadFrame() {
+    return new Promise(function (ok, fail) {
+      frame.onload = function () {
+        try { fwin().document; } catch (e) { msg('화면에 접근 불가: 같은 주소(서버)에서 열어주세요'); return fail(e); }
+        setTimeout(ok, 300);
+      };
+      frame.src = $('target').value + (($('target').value.indexOf('?') < 0) ? '?' : '&') + 'ux=' + Date.now();
+    });
+  }
+
+  /* 오버레이: 마우스 경로와 클릭 순서 */
+  function draw(r) {
+    var ns = 'http://www.w3.org/2000/svg';
+    overlay.innerHTML = '';
+    if (!r) return;
+    var pl = document.createElementNS(ns, 'polyline');
+    pl.setAttribute('points', r.path.map(function (p) { return p[0] + ',' + p[1]; }).join(' '));
+    pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#d97757'); pl.setAttribute('stroke-width', '2.5');
+    pl.setAttribute('stroke-opacity', '.85'); pl.setAttribute('stroke-dasharray', r.mode === 'auto' ? '6 4' : '');
+    overlay.appendChild(pl);
+    if (r.path.length) {
+      var st = document.createElementNS(ns, 'circle');
+      st.setAttribute('cx', r.path[0][0]); st.setAttribute('cy', r.path[0][1]); st.setAttribute('r', 5);
+      st.setAttribute('fill', '#5bd08a'); overlay.appendChild(st);
+    }
+    r.marks.forEach(function (m) {
+      var c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', m[0]); c.setAttribute('cy', m[1]); c.setAttribute('r', 10);
+      c.setAttribute('fill', '#d97757'); c.setAttribute('fill-opacity', '.9');
+      var t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', m[0]); t.setAttribute('y', m[1] + 4); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-size', '11'); t.setAttribute('fill', '#fff'); t.textContent = m[2];
+      overlay.appendChild(c); overlay.appendChild(t);
+    });
+  }
+  function cursor(p) {
+    var ns = 'http://www.w3.org/2000/svg', c = overlay.querySelector('.cur');
+    if (!c) { c = document.createElementNS(ns, 'circle'); c.setAttribute('class', 'cur'); c.setAttribute('r', 7); c.setAttribute('fill', '#fff'); c.setAttribute('fill-opacity', '.6'); overlay.appendChild(c); }
+    c.setAttribute('cx', p.x); c.setAttribute('cy', p.y);
+  }
+
+  function showSteps(scn, at, err) {
+    $('curTitle').textContent = scn ? scn.name : '단계';
+    $('steps').innerHTML = '';
+    if (!scn) return;
+    scn.steps.forEach(function (s, n) {
+      var d = document.createElement('div');
+      d.textContent = (n + 1) + '. ' + (s.note || s.action) + (s.action === 'type' ? ' "' + s.text + '"' : s.action === 'key' ? ' (' + s.key + ')' : '');
+      if (n < at) d.className = 'ok'; else if (n === at) d.className = err ? 'no' : 'cur';
+      $('steps').appendChild(d);
+    });
+  }
+  function showVis(scn) {
+    var list = UXTracker.snapshot(fwin(), scn);
+    $('vis').innerHTML = '';
+    list.forEach(function (v) {
+      var d = document.createElement('div');
+      d.innerHTML = '<span></span><span></span><span class="muted"></span><span class="muted"></span>';
+      d.children[0].textContent = v.step + '. ' + (v.note || v.target);
+      d.children[1].textContent = v.atStart ? '보임' : '숨음';
+      d.children[1].style.color = v.atStart ? 'var(--good)' : 'var(--faint)';
+      d.children[2].textContent = v.w ? v.w + '×' + v.h : '';
+      d.children[3].textContent = v.contrast ? v.contrast + ':1' : '';
+      if (v.contrast && v.contrast < 4.5) d.children[3].style.color = 'var(--bad)';
+      d.title = v.target;
+      $('vis').appendChild(d);
+    });
+    return list;
+  }
+
+  function addResult(r) {
+    r.label = $('label').value || '시안';
+    r.at = new Date().toISOString();
+    r.distance = Math.round(r.distance); r.fitts = Math.round(r.fitts * 10) / 10;
+    results.push(r); selected = results.length - 1; renderRows();
+  }
+
+  var COLS = [
+    ['clicks'], ['keys'], ['scrolls'], ['distance'], ['fitts'], ['regionMoves'], ['switches'],
+    ['hiddenTargets', 'auto'], ['wrongClicks', 'human'], ['blurs', 'human'],
+    ['timeMs', 'human', function (v) { return (v / 1000).toFixed(1); }],
+    ['dayClicks', null, null, function (r) { return r.clicks * (r.freq || 0); }],
+    ['dayDist', null, function (v) { return (v / 1000).toFixed(1); }, function (r) { return r.distance * (r.freq || 0); }]
+  ];
+  function val(r, c) { return c[3] ? c[3](r) : r[c[0]]; }
+
+  function renderRows() {
+    var tb = $('rows'); tb.innerHTML = '';
+    var best = {};
+    results.forEach(function (r) {
+      COLS.forEach(function (c) {
+        var k = r.scenario + '|' + r.mode + '|' + c[0], v = val(r, c);
+        if (best[k] == null || v < best[k]) best[k] = v;
+      });
+    });
+    var order = results.map(function (r, i) { return i; }).sort(function (a, b) {
+      var A = results[a], B = results[b];
+      return A.scenario < B.scenario ? -1 : A.scenario > B.scenario ? 1 : A.mode < B.mode ? -1 : A.mode > B.mode ? 1 : a - b;
+    });
+    order.forEach(function (i) {
+      var r = results[i], tr = document.createElement('tr');
+      tr.className = 'r' + (i === selected ? ' sel' : '');
+      var cells = [r.label, r.name + (r.error ? ' ⚠' : ''), r.mode === 'auto' ? '자동' : '직접'];
+      var html = cells.map(function () { return '<td></td>'; }).join('');
+      tr.innerHTML = html;
+      cells.forEach(function (t, n) { tr.children[n].textContent = t; });
+      if (r.error) tr.children[1].title = r.error;
+      COLS.forEach(function (c) {
+        var td = document.createElement('td'), v = val(r, c);
+        if (c[1] && c[1] !== r.mode) { td.textContent = '–'; td.className = 'muted'; }
+        else {
+          td.textContent = c[2] ? c[2](v) : v;
+          var cnt = results.filter(function (x) { return x.scenario === r.scenario && x.mode === r.mode; }).length;
+          if (cnt > 1 && v === best[r.scenario + '|' + r.mode + '|' + c[0]]) td.className = 'best';
+        }
+        tr.appendChild(td);
+      });
+      tr.onclick = function () { selected = i; renderRows(); draw(r); };
+      tb.appendChild(tr);
+    });
+  }
+
+  function setBusy(b) {
+    busy = b;
+    document.querySelectorAll('#scnList .btn, #runAll, #reload, #load, #clear').forEach(function (e) { e.disabled = b; });
+  }
+
+  function runAuto(scn) {
+    return loadFrame().then(function () {
+      showSteps(scn, 0); showVis(scn); draw(null);
+      return UXTracker.runAuto(fwin(), scn, { start: spec.start, delay: 300, onMove: function (p, n) { cursor(p); showSteps(scn, n); } });
+    }).then(function (r) {
+      showSteps(scn, r.error ? r.steps.length - 1 : scn.steps.length, r.error);
+      addResult(r); draw(r);
+      if (r.error) msg(r.error);
+    });
+  }
+
+  function runHuman(scn) {
+    loadFrame().then(function () {
+      showVis(scn); draw(null); setBusy(true); $('humanBar').hidden = false;
+      msg('직접 수행 중: 오른쪽 단계를 따라 해보세요');
+      frame.focus();
+      human = UXTracker.recordHuman(fwin(), scn, {
+        onStep: function (n) { showSteps(scn, n); },
+        onDone: function (r) {
+          human = null; $('humanBar').hidden = true; setBusy(false);
+          if (r.steps.length === 0 && human === null && r.clicks === 0 && r.keys === 0) { msg('기록 없음'); return; }
+          addResult(r); draw(r); msg('완료');
+        }
+      });
+    }).catch(function () {});
+  }
+  $('stopHuman').onclick = function () { if (human) human.stop(); };
+
+  function renderScenarios() {
+    var box = $('scnList'); box.innerHTML = '';
+    spec.scenarios.forEach(function (scn) {
+      var d = document.createElement('div'); d.className = 'scn';
+      d.innerHTML = '<span class="n"></span><span class="f"></span><button class="btn a">자동</button><button class="btn h">직접</button>';
+      d.querySelector('.n').textContent = scn.name;
+      d.querySelector('.f').textContent = scn.freq_per_day ? scn.freq_per_day + '/일' : '';
+      d.querySelector('.a').onclick = function () { setBusy(true); runAuto(scn).catch(function () {}).then(function () { setBusy(false); }); };
+      d.querySelector('.h').onclick = function () { runHuman(scn); };
+      d.onmouseenter = function () { if (!busy) showSteps(scn, -1); };
+      box.appendChild(d);
+    });
+  }
+
+  $('runAll').onclick = function () {
+    setBusy(true);
+    spec.scenarios.reduce(function (p, scn) { return p.then(function () { return runAuto(scn); }); }, Promise.resolve())
+      .catch(function () {}).then(function () { setBusy(false); msg('자동 전체 완료'); });
+  };
+  $('reload').onclick = function () { loadFrame().catch(function () {}); };
+  $('clear').onclick = function () { results = []; selected = -1; renderRows(); draw(null); };
+  $('save').onclick = function () {
+    var blob = new Blob([JSON.stringify({ target: $('target').value, viewport: [VW, VH], results: results }, null, 1)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'ux-eval-' + ($('label').value || 'result') + '-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + '.json';
+    a.click();
+  };
+  $('load').onclick = function () { $('file').click(); };
+  $('file').onchange = function () {
+    Array.prototype.forEach.call(this.files, function (f) {
+      f.text().then(function (t) {
+        var j = JSON.parse(t);
+        if (j.scenarios) { spec = j; renderScenarios(); msg('시나리오 불러옴'); }
+        else { results = results.concat(j.results || []); renderRows(); msg('결과 불러옴'); }
+      });
+    });
+    this.value = '';
+  };
+
+  fetch(SCN_URL).then(function (r) { return r.json(); }).then(function (j) {
+    spec = j;
+    if (j.viewport) { VW = j.viewport[0]; VH = j.viewport[1]; }
+    frame.width = VW; frame.height = VH; overlay.setAttribute('width', VW); overlay.setAttribute('height', VH);
+    overlay.setAttribute('viewBox', '0 0 ' + VW + ' ' + VH);
+    $('target').value = params.get('target') || j.target;
+    fit(); renderScenarios(); loadFrame().catch(function () {});
+  }).catch(function () { msg('시나리오 파일을 못 읽음: 같은 주소(서버)에서 열거나 불러오기로 선택'); });
+})();
+</script>
+</body>
+</html>

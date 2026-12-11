@@ -1,0 +1,39 @@
+{
+  "target": "../simagent-ui/index.html",
+  "viewport": [1440, 900],
+  "start": ".composer textarea",
+  "status": "후보 (실제 업무로 교체 예정)",
+  "scenarios": [
+    {
+      "id": "open-file", "name": "세션 파일 열어 보기", "freq_per_day": 20,
+      "steps": [
+        { "action": "click", "target": "[data-tab=files]", "note": "우측 파일 탭" },
+        { "action": "click", "target": "#fileList > button", "note": "첫 파일" }
+      ]
+    },
+    {
+      "id": "model-ask", "name": "모델 바꾸고 질문 보내기", "freq_per_day": 5,
+      "steps": [
+        { "action": "click", "target": "#modelBtn", "note": "모델 선택" },
+        { "action": "click", "target": "#modelMenu > button:nth-of-type(2)", "note": "두 번째 모델" },
+        { "action": "click", "target": ".composer textarea", "note": "입력창" },
+        { "action": "type", "target": ".composer textarea", "text": "요약해줘", "note": "질문 입력" },
+        { "action": "click", "target": ".composer .send", "note": "보내기" }
+      ]
+    },
+    {
+      "id": "search-session", "name": "세션 검색해서 열기", "freq_per_day": 10,
+      "steps": [
+        { "action": "key", "key": "ctrl+k", "note": "검색 단축키" },
+        { "action": "type", "target": "#leftSearch", "text": "SQL", "note": "검색어" },
+        { "action": "click", "target": "#srView .list > button", "note": "첫 결과" }
+      ]
+    },
+    {
+      "id": "check-context", "name": "컨텍스트 사용량 확인", "freq_per_day": 8,
+      "steps": [
+        { "action": "click", "target": "[data-tab=context]", "note": "컨텍스트 탭" }
+      ]
+    }
+  ]
+}

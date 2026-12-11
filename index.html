@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>업무_공개</title>
+<!--
+  업무_공개 통합 페이지 — 원본은 비공개 저장소 work 의 publish/site/index.html.
+  work 의 publish/publish.txt 에 적힌 것만 이 저장소(work_public)로 복사되어 공개됩니다. 여기서 직접 고치지 마세요.
+  탭 추가: 아래 TABS 에 한 줄 추가 (path 는 이 저장소 안 경로).
+  주소: /work_public/#<탭>
+-->
+<style>
+/* 어두운 화면 고정 (2026-12, 안쪽 페이지 shared/top.css 와 함께) */
+:root{color-scheme:dark;--bg:#111318;--fg:#e8eaee;--sub:#9aa1ad;--line:#2a2f38;--card:#191c22;--acc:#7aa2ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
+.top{display:flex;align-items:baseline;gap:10px;padding:10px 16px 4px}
+.top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+/* 사이트 전환 "데일리 리포트 | 리서치" (reports 저장소 daily_digest/digest.py 와 같은 모양) */
+.site{display:flex;align-items:baseline;gap:8px}
+.site .cur{color:var(--fg)}
+.top .site a{color:var(--sub);font-size:17px;font-weight:600;padding:6px 0;margin:-6px 0}
+.top .site a:hover,.top .site a:active{color:var(--fg)}
+.site .bar{color:var(--line);font-weight:400}
+/* (리서치의 🌿 버튼 스타일, 여기선 안 씀) — 사이트 전환 옆 (reports digest.py 와 같은 모양, 2026-12) */
+.top .gh{align-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:28px;padding:0 6px;margin:-4px 0;
+  border:1px solid var(--line);border-radius:8px;font-size:15px;line-height:1;color:var(--sub);text-decoration:none}
+.top .gh:hover,.top .gh:active{border-color:var(--sub)}
+.top .gh.on{border-color:var(--acc);background:rgba(122,162,255,.15)}
+@media print{.site,.top .gh{display:none}}
+.top .sp{flex:1}
+.top a{color:var(--acc);font-size:13px;text-decoration:none;white-space:nowrap}
+nav{display:flex;gap:4px;overflow-x:auto;padding:4px 10px 0;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;border:0;background:none;color:var(--sub);font:inherit;cursor:pointer;
+  padding:8px 12px 9px;border-bottom:3px solid transparent;text-align:left;line-height:1.2}
+nav button b{display:block;font-size:15px;font-weight:600}
+nav button small{display:block;font-size:11px;margin-top:2px;opacity:.85}
+nav button.on{color:var(--fg);border-bottom-color:var(--acc)}
+nav button.on b{color:var(--acc)}
+/* 잠긴 탭과 잠기지 않은 탭 사이: 간격을 조금 더 두고 가운데 흐린 세로선 */
+nav .div{flex:none;align-self:center;width:25px;height:26px;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat;opacity:.8}
+main{flex:1;position:relative;min-height:0}
+/* 숨긴 탭도 크기를 유지해야 지도(Leaflet·구글)가 다시 볼 때 깨지지 않아 display 대신 visibility 로 숨김 */
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);visibility:hidden}
+iframe.on{visibility:visible;z-index:1}
+/* 폰: 탭의 작은 설명 줄을 숨기고 여백을 줄여 본문을 위로 (2026-12) */
+@media (max-width:520px){.top{padding:6px 14px 0}nav button{padding:7px 10px 8px}nav button small{display:none}}
+</style></head>
+<body>
+<header>
+  <div class="top"><h1 class="site"><a href="https://hanlimy-sinkbig.github.io/reports/">데일리 리포트</a><span class="bar" aria-hidden="true">|</span><a href="https://hanlimy-sinkbig.github.io/research/">리서치</a><span class="bar" aria-hidden="true">|</span><span class="cur" aria-current="page">업무_공개</span></h1>
+    <span class="sp"></span>
+    <a href="#" id="solo" target="_blank" rel="noopener">새 창</a></div>
+  <nav id="tabs"></nav>
+</header>
+<main id="main"></main>
+<script>
+// [id, 탭 이름, 아이콘, 작은 설명, 경로]
+const TABS = [
+  ["simagent-ui", "UI 시안", "🎨", "SimAgent 하단 중심", "simagent-ui/"],
+  ["ux-eval", "UX 평가", "📏", "업무 시나리오로 시안 측정", "ux-eval/eval.html"],
+].map(([id, label, icon, note, path]) => ({id, label, icon, note, path}));
+const EXTRA = [];
+const PAGES = TABS;
+
+const nav = document.getElementById("tabs"), main = document.getElementById("main");
+const frames = {};
+let cur = null;
+
+TABS.forEach((t, i) => {
+  const b = document.createElement("button");
+  b.dataset.id = t.id;
+  b.innerHTML = `<b>${t.icon} ${t.label}</b><small>${t.note}</small>`;
+  b.onclick = () => show(t.id, null, true);
+  nav.appendChild(b);
+});
+
+function store(k, v) { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch (e) { v = null; } return v; }
+function parse(h) { const [id, ...rest] = (h || "").replace(/^#/, "").split("/"); return {id: decodeURIComponent(id), sub: rest.join("/")}; }
+function innerHash(id) { try { return frames[id].contentWindow.location.hash.slice(1); } catch (e) { return ""; } }
+
+// 바깥 주소를 #<폴더>/<안쪽 탭> 으로 맞춤 (기록을 쌓지 않음)
+function sync() {
+  if (!cur) return;
+  const sub = innerHash(cur), h = "#" + cur + (sub ? "/" + sub : "");
+  if (location.hash !== h) history.replaceState(null, "", h);
+  document.getElementById("solo").href = `${PAGES.find(x => x.id === cur).path}${sub ? "#" + sub : ""}`;
+}
+
+function show(id, sub, user) {
+  const t = PAGES.find(x => x.id === id) || TABS[0];
+  id = t.id;
+  if (!frames[id]) {
+    const f = document.createElement("iframe");
+    f.src = `${t.path}${sub ? "#" + sub : ""}`;
+    f.title = t.label;
+    f.allow = "fullscreen; clipboard-write";
+    f.addEventListener("load", () => {
+      try { f.contentWindow.addEventListener("hashchange", () => { if (cur === id) sync(); }); } catch (e) {}
+      if (cur === id) sync();
+    });
+    main.appendChild(f);
+    frames[id] = f;
+  } else if (sub && innerHash(id) !== sub) {
+    try { frames[id].contentWindow.location.hash = sub; } catch (e) {}
+  }
+  cur = id;
+  for (const k in frames) frames[k].classList.toggle("on", k === id);
+  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+  const nb = nav.querySelector(`button[data-id="${id}"]`);
+  if (nb) nb.scrollIntoView({block: "nearest", inline: "nearest"});
+  document.title = `${t.label} · 업무_공개`;
+  if (user) store("work-public-tab", id);
+  sync();
+}
+
+window.addEventListener("hashchange", () => { const p = parse(location.hash); if (p.id !== cur || p.sub !== innerHash(cur)) show(p.id, p.sub); });
+const p0 = parse(location.hash);
+show(p0.id || store("work-public-tab") || TABS[0].id, p0.sub);
+</script>
+</body></html>
