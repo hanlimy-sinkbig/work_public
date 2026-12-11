@@ -20,18 +20,25 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
 .top{display:flex;align-items:baseline;gap:10px;padding:10px 16px 4px}
 .top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
-/* 사이트 전환 "데일리 리포트 | 리서치" (reports 저장소 daily_digest/digest.py 와 같은 모양) */
+/* 사이트 전환 "리포트 | 리서치 | 업무_공개" (reports 저장소 daily_digest/digest.py 와 같은 모양) */
 .site{display:flex;align-items:baseline;gap:8px}
 .site .cur{color:var(--fg)}
 .top .site a{color:var(--sub);font-size:17px;font-weight:600;padding:6px 0;margin:-6px 0}
 .top .site a:hover,.top .site a:active{color:var(--fg)}
 .site .bar{color:var(--line);font-weight:400}
-/* (리서치의 🌿 버튼 스타일, 여기선 안 씀) — 사이트 전환 옆 (reports digest.py 와 같은 모양, 2026-12) */
+/* 🌿 커밋 기록 버튼 — 사이트 전환 옆, 리서치 사이트 #git-history/work_public 로 이동 (reports digest.py 와 같은 모양, 2026-12) */
 .top .gh{align-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:28px;padding:0 6px;margin:-4px 0;
   border:1px solid var(--line);border-radius:8px;font-size:15px;line-height:1;color:var(--sub);text-decoration:none}
 .top .gh:hover,.top .gh:active{border-color:var(--sub)}
 .top .gh.on{border-color:var(--acc);background:rgba(122,162,255,.15)}
 @media print{.site,.top .gh{display:none}}
+/* 최종 갱신 시각 — 세 사이트(리포트·리서치·업무_공개) 같은 모양. 폰에서는 "갱신"·요일을 빼고 날짜/시각 두 줄로, 사이트 이름도 조금 작게 (2026-12) */
+.top .upd{align-self:center;color:var(--sub);font-size:13px;white-space:nowrap}
+.top .upd .l{margin-right:4px}
+.top .upd .hm{margin-left:4px}
+@media (max-width:520px){.top{gap:8px}.top .site{gap:6px}.top h1,.top .site a{font-size:16px}
+  .top .upd{font-size:10.5px;line-height:1.15;text-align:center}.top .upd .l,.top .upd .wd{display:none}.top .upd .hm{display:block;margin:0}}
+@media print{.top .upd{display:none}}
 .top .sp{flex:1}
 .top a{color:var(--acc);font-size:13px;text-decoration:none;white-space:nowrap}
 nav{display:flex;gap:4px;overflow-x:auto;padding:4px 10px 0;scrollbar-width:none}
@@ -53,8 +60,8 @@ iframe.on{visibility:visible;z-index:1}
 </style></head>
 <body>
 <header>
-  <div class="top"><h1 class="site"><a href="https://hanlimy-sinkbig.github.io/reports/">데일리 리포트</a><span class="bar" aria-hidden="true">|</span><a href="https://hanlimy-sinkbig.github.io/research/">리서치</a><span class="bar" aria-hidden="true">|</span><span class="cur" aria-current="page">업무_공개</span></h1>
-    <span class="sp"></span>
+  <div class="top"><h1 class="site"><a href="https://hanlimy-sinkbig.github.io/reports/">리포트</a><span class="bar" aria-hidden="true">|</span><a href="https://hanlimy-sinkbig.github.io/research/">리서치</a><span class="bar" aria-hidden="true">|</span><span class="cur" aria-current="page">업무_공개</span></h1>
+    <a class="gh" href="https://hanlimy-sinkbig.github.io/research/#git-history/work_public" title="커밋 기록 (work_public)" aria-label="커밋 기록">🌿</a><span class="upd" id="upd" title="업무_공개(work_public)에 마지막으로 게시한 시각"></span><span class="sp"></span>
     <a href="#" id="solo" target="_blank" rel="noopener">새 창</a></div>
   <nav id="tabs"></nav>
 </header>
@@ -122,5 +129,24 @@ function show(id, sub, user) {
 window.addEventListener("hashchange", () => { const p = parse(location.hash); if (p.id !== cur || p.sub !== innerHash(cur)) show(p.id, p.sub); });
 const p0 = parse(location.hash);
 show(p0.id || store("work-public-tab") || TABS[0].id, p0.sub);
+// 최종 갱신: 공개 저장소 work_public 의 마지막 게시(커밋) 시각 (GitHub 공개 API, 10분 동안 기억. 실패하면 이 파일의 게시 시각)
+(async () => {
+  const el = document.getElementById("upd"), K = "site-upd-work_public", TTL = 10 * 60 * 1000;
+  const W = ["일","월","화","수","목","금","토"], p = n => String(n).padStart(2, "0");
+  const put = iso => { const t = new Date(iso); if (isNaN(t)) return;
+    el.innerHTML = `<span class="l">갱신</span>${t.getMonth()+1}/${t.getDate()}<span class="wd">(${W[t.getDay()]})</span><span class="hm">${p(t.getHours())}:${p(t.getMinutes())}</span>`; };
+  let c = null; try { c = JSON.parse(localStorage.getItem(K)); } catch (e) {}
+  if (c && c.d) put(c.d); else put(document.lastModified);
+  if (c && Date.now() - c.t < TTL) return;
+  try {
+    const ds = await Promise.all(["main"].map(b =>
+      fetch(`https://api.github.com/repos/hanlimy-sinkbig/work_public/commits?sha=${b}&per_page=1`, {headers: {Accept: "application/vnd.github+json"}})
+        .then(r => r.ok ? r.json() : []).then(j => j[0]?.commit?.committer?.date).catch(() => null)));
+    const d = ds.filter(Boolean).sort().pop();
+    if (!d) return;
+    try { localStorage.setItem(K, JSON.stringify({t: Date.now(), d})); } catch (e) {}
+    put(d);
+  } catch (e) {}
+})();
 </script>
 </body></html>
