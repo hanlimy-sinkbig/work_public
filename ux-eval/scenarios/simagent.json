@@ -1,6 +1,5 @@
 {
   "target": "../simagent-ui/index.html",
-  "versions": "../simagent-ui/versions.json",
   "viewport": [1440, 900],
   "start": ".composer textarea",
   "status": "후보 (실제 업무로 교체 예정)",
